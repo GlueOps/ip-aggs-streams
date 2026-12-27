@@ -7,8 +7,8 @@
 #   ./deploy/run.sh delete    # remove the app (the topics stay; see `reset`)
 #   ./deploy/run.sh reset     # delete the app's consumer offsets and internal topics, for a clean re-run
 #
-# Build and push the image first: docker build -t "$IMAGE" . && docker push "$IMAGE"
-# Turn the span copy on in the collector chart: collector.ipAggKafka.enabled=true (otel-collector-helm-chart).
+# Only for clusters where k8s-monitoring-helm does not deploy the app (ip_agg_streams.enabled=false), see README.
+# Turn the span copy on in the collector chart: collector.ipAggKafka.enabled=true (otel-resources-helm).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -16,8 +16,8 @@ export NAMESPACE=${NAMESPACE:-ip-agg}
 export MON_NS=${MON_NS:-glueops-core-monitoring}
 export IMAGE=${IMAGE:-}
 export REPLICAS=${REPLICAS:-2}
-export STREAM_THREADS=${STREAM_THREADS:-3}     # REPLICAS * STREAM_THREADS <= PARTITIONS, or threads sit idle
-export PARTITIONS=${PARTITIONS:-6}
+export STREAM_THREADS=${STREAM_THREADS:-3}     # REPLICAS * STREAM_THREADS <= 2 * PARTITIONS, or threads sit idle
+export PARTITIONS=${PARTITIONS:-3}            # must equal the broker's num.partitions: it can auto-create the internal topics
 export RETENTION_MS=${RETENTION_MS:-3600000}
 export KAFKA_BOOTSTRAP_SERVERS=${KAFKA_BOOTSTRAP_SERVERS:-glueops-core-tempo-kafka.${MON_NS}.svc.cluster.local:9092}
 export KAFKA_IMAGE=${KAFKA_IMAGE:-docker.io/apache/kafka:4.3.2@sha256:852a0d49fc4e656b022e7f23785411802c9a088c78a7c5e39f33969de9c227a7}
