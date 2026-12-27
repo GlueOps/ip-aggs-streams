@@ -86,7 +86,7 @@ restart the hourly counts are restored from the changelog, the totals rebuilt, a
 
 1. Pick an image: every release publishes `ghcr.io/glueops/ip-aggs-streams:vX.Y.Z` (see [Releases](#releases)), or build
    your own: `docker build -t <registry>/ip-agg-streams:<tag> . && docker push <registry>/ip-agg-streams:<tag>`
-2. Start the app (creates `otlp-spans-ip` with 6 partitions on the Tempo broker in an init container):
+2. Start the app (creates `otlp-spans-ip` with 3 partitions on the Tempo broker in an init container):
    `IMAGE=ghcr.io/glueops/ip-aggs-streams:vX.Y.Z ./deploy/run.sh apply`
 3. Turn on the span copy in `otel-collector-helm-chart`: `collector.ipAggKafka.enabled: true`. The copy runs in its own
    pipeline that drops everything but SERVER spans and their client IP (`collector.ipAggKafka.keepAttributes`):
