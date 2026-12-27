@@ -1,5 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bump-minor-pre-major": true,
   "changelog-sections": [
     {
       "type": "feat",
@@ -61,6 +62,8 @@
   "packages": {
     ".": {
       "release-type": "simple",
+      "package-name": "ip-aggs-streams",
+      "initial-version": "0.1.0",
       "include-component-in-tag": false,
       "changelog-path": "CHANGELOG.md"
     }
