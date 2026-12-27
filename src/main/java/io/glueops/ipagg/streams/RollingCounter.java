@@ -51,6 +51,7 @@ public class RollingCounter implements Processor<String, Long, Void, Void> {
         this.outsideWindow = outsideWindow;
     }
 
+    /** Runs without a record context: it may only write stores that have no record cache (totals). */
     @Override
     public void init(ProcessorContext<Void, Void> context) {
         buckets = context.getStateStore(IpAggTopology.BUCKETS);

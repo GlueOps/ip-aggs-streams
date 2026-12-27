@@ -55,9 +55,12 @@ public class IpAggTopology {
                         Stores.persistentWindowStore(BUCKETS, window.retention(), window.bucket(), false),
                         Serdes.String(), Serdes.Long())
                 .withCachingEnabled());
+        // No record cache on the totals: RollingCounter.init() rebuilds them, and a write to a cached store needs the
+        // context of a record, which init() does not have (NPE, "failed to initialize processor", on every start once
+        // the buckets hold counts). Not changelogged either, so the cache only saved RocksDB writes.
         builder.addStateStore(Stores.keyValueStoreBuilder(Stores.persistentKeyValueStore(TOTALS),
                         Serdes.String(), Serdes.Long())
-                .withCachingEnabled()
+                .withCachingDisabled()
                 .withLoggingDisabled());
 
         KStream<byte[], byte[]> input = builder.stream(props.inputTopic(),

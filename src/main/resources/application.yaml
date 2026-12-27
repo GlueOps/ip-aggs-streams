@@ -13,8 +13,8 @@ spring:
         num.stream.threads: ${KAFKA_STREAM_THREADS:2}
         processing.guarantee: at_least_once
         commit.interval.ms: 1000
-        # Record cache in front of the stores: repeated updates of a hot key are merged before RocksDB and the
-        # changelog. Interactive queries read through it, so the emitter sees the latest counts.
+        # Record cache in front of the bucket store: repeated updates of a hot key are merged before RocksDB and the
+        # changelog. The totals store has none (see IpAggTopology); the emitter reads it straight from RocksDB.
         statestore.cache.max.bytes: ${KAFKA_STATESTORE_CACHE_BYTES:33554432}
         rocksdb.config.setter: io.glueops.ipagg.streams.BoundedRocksDbConfig
         # A new consumer group starts at the end of the topic instead of replaying the retained backlog.
