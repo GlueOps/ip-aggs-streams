@@ -156,8 +156,9 @@ mvn package     # target/ip-agg-streams-0.1.0-SNAPSHOT.jar
 
 - `.github/workflows/release-please.yaml` keeps a release PR open that bumps the version and updates `CHANGELOG.md`.
   Merging it creates the GitHub release and the `vX.Y.Z` tag. `feat:` bumps the minor version, `fix:` the patch.
-- `.github/workflows/container_image.yaml` runs on that tag (or by hand, `workflow_dispatch`) and pushes the image to
-  `ghcr.io/glueops/ip-aggs-streams`, tagged with the version, `latest` and the short and long commit SHA.
+- `.github/workflows/container_image.yaml` runs on that tag and pushes the image to `ghcr.io/glueops/ip-aggs-streams`,
+  tagged with the version, `latest` and the short and long commit SHA. A push to a branch publishes a test image,
+  `sha-<full commit>`, which `.github/workflows/cleanup.yaml` deletes after 5 days.
 - `.github/workflows/test.yaml` runs `mvn test` on every pull request.
 
 ## Limits of the POC
