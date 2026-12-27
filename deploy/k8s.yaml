@@ -41,7 +41,7 @@ spec:
         fsGroup: 10001
       initContainers:
         # Creates the input topic before the collector's kafka exporter does: an auto-created topic gets the broker's
-        # default of 1 partition, which caps the app at one stream thread.
+        # default partition count and retention.
         - name: create-topic
           image: ${KAFKA_IMAGE}
           command: ["sh", "-c"]
