@@ -1,7 +1,7 @@
 name: Publish to GHCR.io
 
-# A release tag publishes the image under its version. Every push to a branch publishes a test image,
-# sha-<commit>. cleanup.yaml deletes it after 5 days, so never deploy one for good.
+# A release tag publishes the image under its version. Every push to a branch publishes a test image, tagged with the
+# branch name and the short and long commit SHA. cleanup_images.yaml deletes old ones, so never deploy one for good.
 on:
   push:
     tags:
@@ -11,6 +11,7 @@ on:
       # their unreviewed action updates must not run with a token that can publish
       - '!renovate/**'
       - '!dependabot/**'
+  workflow_dispatch:
 
 permissions: {}
 
@@ -55,10 +56,10 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=ref,event=tag
-            type=sha,format=short,prefix=,enable=${{ github.ref_type == 'tag' }}
-            type=sha,format=long,prefix=,enable=${{ github.ref_type == 'tag' }}
-            type=sha,format=long,prefix=sha-,enable=${{ github.ref_type == 'branch' }}
+            type=ref,event=branch,prefix=
+            type=ref,event=tag,prefix=
+            type=sha,format=short,prefix=
+            type=sha,format=long,prefix=
 
       - name: Build and push Docker image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
