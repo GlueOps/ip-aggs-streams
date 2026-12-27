@@ -44,10 +44,13 @@ spec:
         # default partition count and retention.
         - name: create-topic
           image: ${KAFKA_IMAGE}
+          # the image's user is a name, which the kubelet cannot check against runAsNonRoot
+          securityContext: {runAsUser: 1000, runAsGroup: 1000}
           command: ["sh", "-c"]
           args:
-            - /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$BOOTSTRAP" --create --if-not-exists
-              --topic "$TOPIC" --partitions "$PARTITIONS" --config retention.ms="$RETENTION_MS"
+            # $(VAR) is expanded by Kubernetes; envsubst in run.sh would blank a $VAR
+            - /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$(BOOTSTRAP)" --create --if-not-exists
+              --topic "$(TOPIC)" --partitions "$(PARTITIONS)" --config retention.ms="$(RETENTION_MS)"
               --config compression.type=producer
           env:
             - {name: BOOTSTRAP, value: "${KAFKA_BOOTSTRAP_SERVERS}"}
