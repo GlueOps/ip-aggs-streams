@@ -29,6 +29,6 @@ jobs:
           packages: ip-aggs-streams
           delete-tags: 'sha-*'
           exclude-tags: 'v*,latest'
-          delete-untagged: false
+          delete-untagged: true   # left behind when a commit is published twice
           older-than: 5 days
           dry-run: ${{ inputs.dry-run == true }}

@@ -8,6 +8,9 @@ on:
       - 'v*'
     branches:
       - '**'
+      # their unreviewed action updates must not run with a token that can publish
+      - '!renovate/**'
+      - '!dependabot/**'
 
 permissions: {}
 
