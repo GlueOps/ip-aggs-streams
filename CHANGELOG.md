@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/GlueOps/ip-aggs-streams/compare/v0.1.0...v0.1.1) (2026-12-27)
+
+
+### Continuous Integration
+
+* publish a test image for every branch push, never replace a release ([#16](https://github.com/GlueOps/ip-aggs-streams/issues/16)) ([8b633c2](https://github.com/GlueOps/ip-aggs-streams/commit/8b633c2a7522b364ef77648ef4e4d63e2374a8cf))
+
 ## 0.1.0 (2026-12-27)
 
 
