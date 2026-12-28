@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/GlueOps/ip-aggs-streams/compare/v0.1.1...v0.1.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** update Spring Boot to 4.2.1 and the other libraries, pin the base images ([#18](https://github.com/GlueOps/ip-aggs-streams/issues/18)) ([b8efa7b](https://github.com/GlueOps/ip-aggs-streams/commit/b8efa7b6b89e042427e9b420b0e4082e5f006e96))
+
 ## [0.1.1](https://github.com/GlueOps/ip-aggs-streams/compare/v0.1.0...v0.1.1) (2026-12-27)
 
 
