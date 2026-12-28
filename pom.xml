@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.6</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -18,10 +18,22 @@
 
     <properties>
         <java.version>21</java.version>
-        <opentelemetry-proto.version>1.11.0-alpha</opentelemetry-proto.version>
-        <snappy-java.version>1.1.10.7</snappy-java.version>
-        <protobuf-java.version>4.35.1</protobuf-java.version>
+        <opentelemetry-proto.version>1.12.0-alpha</opentelemetry-proto.version>
+        <lz4-java.version>1.17.0</lz4-java.version>
+        <snappy-java.version>1.1.10.13</snappy-java.version>
+        <protobuf-java.version>4.37.1</protobuf-java.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- kafka-clients brings an older one with a known vulnerability -->
+            <dependency>
+                <groupId>at.yawk.lz4</groupId>
+                <artifactId>lz4-java</artifactId>
+                <version>${lz4-java.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
