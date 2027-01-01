@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/GlueOps/ip-aggs-streams/compare/v0.2.0...v0.2.1) (2027-01-01)
+
+
+### Documentation
+
+* say that releases are immutable ([#25](https://github.com/GlueOps/ip-aggs-streams/issues/25)) ([64075cc](https://github.com/GlueOps/ip-aggs-streams/commit/64075cc40f6b9c6b419d10067bf214d69509a74f))
+
 ## [0.2.0](https://github.com/GlueOps/ip-aggs-streams/compare/v0.1.2...v0.2.0) (2027-01-01)
 
 
