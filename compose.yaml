@@ -1,0 +1,61 @@
+# Local development and tests, see README.md. Nothing here reaches a cluster.
+name: ip-agg-streams
+
+services:
+  kafka:
+    image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+    environment:
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx256m
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+    healthcheck:
+      test: [CMD, nc, -z, localhost, "9092"]
+      interval: 2s
+      retries: 30
+
+  prometheus:
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    command: [--config.file=/etc/prometheus/prometheus.yml, --web.enable-remote-write-receiver]
+    ports: ["127.0.0.1:9090:9090"]
+
+  app:
+    build: .
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      REMOTE_WRITE_URLS: http://prometheus:9090/api/v1/write
+    ports: ["127.0.0.1:8080:8080"]
+    restart: on-failure
+    depends_on:
+      kafka: {condition: service_healthy}
+
+  loadgen:
+    profiles: [loadgen]
+    image: &go golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
+    working_dir: /src
+    volumes: &src [".:/src:ro", "go:/go"]
+    environment: &env
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      GOCACHE: /go/cache
+    entrypoint: [go, run, ./loadgen]
+    depends_on: &kafka
+      kafka: {condition: service_healthy}
+
+  test:
+    profiles: [test]
+    image: *go
+    working_dir: /src
+    volumes: *src
+    environment: *env
+    command: [sh, -c, 'test -z "$$(gofmt -l .)" && go vet ./... && go test -count=1 ./...']
+    depends_on: *kafka
+
+volumes:
+  go:
