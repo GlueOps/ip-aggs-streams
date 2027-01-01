@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.0](https://github.com/GlueOps/ip-aggs-streams/compare/v0.1.2...v0.2.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* rewrite the app in Go ([#24](https://github.com/GlueOps/ip-aggs-streams/issues/24))
+
+### Features
+
+* rewrite the app in Go ([#24](https://github.com/GlueOps/ip-aggs-streams/issues/24)) ([a18853d](https://github.com/GlueOps/ip-aggs-streams/commit/a18853d2e5ab604265381da660fc368b86700bc1))
+
+
+### Documentation
+
+* drop the nginx note from the Top IPs table ([#22](https://github.com/GlueOps/ip-aggs-streams/issues/22)) ([ef29357](https://github.com/GlueOps/ip-aggs-streams/commit/ef2935734a20422382a9fccb87ac067a4d1d014e))
+* explain the limits of the Top IPs table ([#20](https://github.com/GlueOps/ip-aggs-streams/issues/20)) ([0b134a2](https://github.com/GlueOps/ip-aggs-streams/commit/0b134a2a23f5526b31ce4dcf2fc8eab95109c37a))
+
 ## [0.1.2](https://github.com/GlueOps/ip-aggs-streams/compare/v0.1.1...v0.1.2) (2026-12-28)
 
 
