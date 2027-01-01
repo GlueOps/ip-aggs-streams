@@ -16,7 +16,7 @@ on:
 permissions: {}
 
 env:
-  IMAGE: ghcr.io/glueops/ip-aggs-streams
+  IMAGE: ghcr.io/glueops/ip-aggs-streams@sha256:6593566d1b7c47f2d1061c0749c016645ce083b30e2f1c1a3d3493d13e03def8
 
 jobs:
   build_tag_push_to_ghcr:
