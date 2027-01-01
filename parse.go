@@ -1,48 +1,59 @@
 package main
 
 import (
+	"errors"
 	"net/netip"
-	"strconv"
 	"strings"
 
-	commonv1 "go.opentelemetry.io/proto/otlp/common/v1"
-	tracev1 "go.opentelemetry.io/proto/otlp/trace/v1"
-	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/encoding/protowire"
 )
 
 // ipAttributes hold the client IP; the first one that is not blank wins.
 var ipAttributes = [...]string{"client.address", "http.client_ip", "net.peer.ip"}
 
-// parse returns the SERVER spans per client IP of one OTLP message.
+const spanKindServer = 2
+
+// parse returns the SERVER spans per client IP of one OTLP TracesData message. It reads the few fields it needs itself:
+// the protobuf library refuses a whole message when one text in it is not valid UTF-8, and a visitor can cause that.
 func parse(msg []byte) map[ipKey]uint32 {
-	var data tracev1.TracesData
-	if err := proto.Unmarshal(msg, &data); err != nil {
-		badMessages.Inc()
-		return nil
-	}
 	counts := map[ipKey]uint32{}
 	var counted, notServer, noIP, badIP int
-	for _, rs := range data.ResourceSpans {
-		for _, ss := range rs.ScopeSpans {
-			for _, span := range ss.Spans {
-				if span.Kind != tracev1.Span_SPAN_KIND_SERVER {
-					notServer++
-					continue
+	// TracesData.resource_spans = 1, ResourceSpans.scope_spans = 2, ScopeSpans.spans = 2
+	err := walk(msg, func(num protowire.Number, resourceSpans []byte, _ uint64) error {
+		if num != 1 {
+			return nil
+		}
+		return walk(resourceSpans, func(num protowire.Number, scopeSpans []byte, _ uint64) error {
+			if num != 2 {
+				return nil
+			}
+			return walk(scopeSpans, func(num protowire.Number, span []byte, _ uint64) error {
+				if num != 2 {
+					return nil
 				}
-				raw := clientIP(span)
-				if raw == "" {
-					noIP++
-					continue
+				kind, raw, err := readSpan(span)
+				if err != nil {
+					return err
 				}
 				ip, ok := parseIP(raw)
-				if !ok {
+				switch {
+				case kind != spanKindServer:
+					notServer++
+				case raw == "":
+					noIP++
+				case !ok:
 					badIP++
-					continue
+				default:
+					counted++
+					counts[ip]++
 				}
-				counted++
-				counts[ip]++
-			}
-		}
+				return nil
+			})
+		})
+	})
+	if err != nil {
+		badMessages.Inc()
+		return nil
 	}
 	spans.WithLabelValues("counted").Add(float64(counted))
 	spans.WithLabelValues("skipped_not_server").Add(float64(notServer))
@@ -51,28 +62,74 @@ func parse(msg []byte) map[ipKey]uint32 {
 	return counts
 }
 
-func clientIP(span *tracev1.Span) string {
+// readSpan returns Span.kind (6) and the client IP text from Span.attributes (9).
+func readSpan(span []byte) (kind uint64, ip string, err error) {
 	var found [len(ipAttributes)]string
-	for _, kv := range span.Attributes {
+	err = walk(span, func(num protowire.Number, attribute []byte, number uint64) error {
+		if num == 6 {
+			kind = number
+		}
+		if num != 9 {
+			return nil
+		}
+		// KeyValue.key = 1, KeyValue.value = 2, AnyValue.string_value = 1
+		var key, text string
+		err := walk(attribute, func(num protowire.Number, b []byte, _ uint64) error {
+			if num == 1 {
+				key = string(b)
+			}
+			if num != 2 {
+				return nil
+			}
+			return walk(b, func(num protowire.Number, b []byte, _ uint64) error {
+				if num == 1 {
+					text = string(b)
+				}
+				return nil
+			})
+		})
 		for i, name := range ipAttributes {
-			if kv.Key == name {
-				found[i] = attributeText(kv.Value)
+			if key == name {
+				found[i] = text
 			}
 		}
-	}
+		return err
+	})
 	for _, s := range found {
 		if s = strings.TrimSpace(s); s != "" {
-			return s
+			return kind, s, err
 		}
 	}
-	return ""
+	return kind, "", err
 }
 
-func attributeText(v *commonv1.AnyValue) string {
-	if i, ok := v.GetValue().(*commonv1.AnyValue_IntValue); ok {
-		return strconv.FormatInt(i.IntValue, 10)
+// walk calls field for every field of a protobuf message, with its bytes or its number.
+func walk(msg []byte, field func(num protowire.Number, b []byte, number uint64) error) error {
+	for len(msg) > 0 {
+		num, typ, n := protowire.ConsumeTag(msg)
+		if n < 0 {
+			return errors.New("bad tag")
+		}
+		msg = msg[n:]
+		var b []byte
+		var number uint64
+		switch typ {
+		case protowire.BytesType:
+			b, n = protowire.ConsumeBytes(msg)
+		case protowire.VarintType:
+			number, n = protowire.ConsumeVarint(msg)
+		default:
+			n = protowire.ConsumeFieldValue(num, typ, msg)
+		}
+		if n < 0 {
+			return errors.New("bad field")
+		}
+		if err := field(num, b, number); err != nil {
+			return err
+		}
+		msg = msg[n:]
 	}
-	return v.GetStringValue()
+	return nil
 }
 
 // parseIP accepts an address with or without a port, or an X-Forwarded-For list, whose first entry is the client.

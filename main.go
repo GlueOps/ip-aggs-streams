@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -31,7 +32,7 @@ func main() {
 	}
 	a := &app{
 		brokers:    strings.Split(os.Getenv("KAFKA_BOOTSTRAP_SERVERS"), ","),
-		pusher:     newPusher(urls, envOr("WINDOW_LABEL", "24h")),
+		pusher:     newPusher(urls, cmp.Or(os.Getenv("WINDOW_LABEL"), "24h")),
 		flushEvery: 30 * time.Second,
 		pushEvery:  time.Minute,
 	}
@@ -62,13 +63,6 @@ func main() {
 		os.Exit(1)
 	}
 	slog.Info("stopped")
-}
-
-func envOr(name, fallback string) string {
-	if v := os.Getenv(name); v != "" {
-		return v
-	}
-	return fallback
 }
 
 type app struct {

@@ -48,7 +48,7 @@ func TestKafka(t *testing.T) {
 			}
 		}
 	}
-	prom := newFakePrometheus(t, ok)
+	prom := newFakePrometheus(t, 200)
 	start := func(flushEvery time.Duration) (stop func() error, done chan error) {
 		prom.forget() // what the previous run pushed
 		a := &app{brokers: strings.Split(brokers, ","), pusher: newPusher([]string{prom.URL}, "24h"),

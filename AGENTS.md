@@ -17,6 +17,7 @@ it works.
 ## Test
 
 ```sh
+docker compose stop app        # if it runs: the tests delete its topics
 docker compose run --rm test   # format, vet, unit tests and a run against a real Kafka
 docker compose down            # afterwards; add -v to drop the Go cache
 ```
@@ -35,8 +36,9 @@ docker compose down            # afterwards; add -v to drop the Go cache
 
 - **One pod.** The work is small and the broker is a single pod too. Several pods would need an extra topic that sorts
   the requests by IP. While the pod is down the list is out of date; it catches up from Kafka.
-- **Any Kafka error ends the process.** The next start sets up the topics and restores the counts, so there is one
-  recovery path.
+- **Any Kafka error ends the process.** The next start waits for Kafka, sets up the topics and restores the counts, so
+  there is one recovery path.
+- **No retries for Prometheus.** The next push, a minute later, sends the full list again.
 - **At-least-once.** A crash during a save can count up to 30 seconds twice. Good enough for a top 10.
 - **Counts start from zero when the broker loses its data.** The broker has no persistent disk.
 - **Constants over settings** for the window, the intervals, the topics and the top 10.

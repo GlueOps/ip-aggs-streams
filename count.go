@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/binary"
 	"errors"
 	"log/slog"
@@ -142,13 +143,7 @@ func inWindow(hours []hourCount, now uint32) []hourCount {
 
 // busiestFirst breaks ties by address, so that equal counts do not swap places on every push.
 func busiestFirst(a, b ipTotal) int {
-	if a.n != b.n {
-		if a.n > b.n {
-			return -1
-		}
-		return 1
-	}
-	return bytes.Compare(a.ip[:], b.ip[:])
+	return cmp.Or(cmp.Compare(b.n, a.n), bytes.Compare(a.ip[:], b.ip[:]))
 }
 
 // restore sets the saved counts of an IP. A broken record is skipped: failing would stop every start from here on.

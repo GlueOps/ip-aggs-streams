@@ -34,22 +34,19 @@ func fields(b []byte) (nums []protowire.Number, values [][]byte) {
 	return nums, values
 }
 
-// fakePrometheus decodes remote writes; status returns the response code of each request.
+// fakePrometheus answers remote writes with status and decodes them.
 type fakePrometheus struct {
 	*httptest.Server
-	mu       sync.Mutex
-	requests int
-	series   map[string]float64 // last accepted write
+	mu     sync.Mutex
+	series map[string]float64 // last accepted write
 }
 
-func newFakePrometheus(t *testing.T, status func(request int) int) *fakePrometheus {
+func newFakePrometheus(t *testing.T, status int) *fakePrometheus {
 	f := &fakePrometheus{}
 	f.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		f.requests++
-		if code := status(f.requests); code != 200 {
-			w.WriteHeader(code)
+		if w.WriteHeader(status); status != 200 {
 			return
 		}
 		body, _ := io.ReadAll(r.Body)
@@ -94,15 +91,13 @@ func (f *fakePrometheus) forget() {
 	f.series = nil
 }
 
-func ok(int) int { return 200 }
-
 func push(p *pusher, v view) {
 	p.push(context.Background(), v, time.Unix(1_800_000_000, 0))
 	p.wait()
 }
 
 func TestPushedSeries(t *testing.T) {
-	prom := newFakePrometheus(t, ok)
+	prom := newFakePrometheus(t, 200)
 	p := newPusher([]string{prom.URL}, "24h")
 	a, b := key(t, "192.0.2.1"), key(t, "2001:db8::1")
 	push(p, view{top: []ipTotal{{a, 5}, {b, 3}}, requests: 8, unique: 2})
@@ -133,43 +128,26 @@ func TestPushedSeries(t *testing.T) {
 }
 
 func TestPushOutcomes(t *testing.T) {
-	for _, tt := range []struct {
-		name, result string
-		status       func(int) int // of the second Prometheus
-		requests     int
-	}{
-		{"all fine", "pushed", ok, 1},
-		{"retry after 503", "pushed", func(n int) int { return map[bool]int{true: 503, false: 200}[n < 3] }, 3},
-		{"retry after 429", "pushed", func(n int) int { return map[bool]int{true: 429, false: 200}[n < 2] }, 2},
-		{"gives up", "partially_pushed", func(int) int { return 500 }, 3},
-		{"refused", "partially_pushed", func(int) int { return 400 }, 1},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			good, other := newFakePrometheus(t, ok), newFakePrometheus(t, tt.status)
-			p := newPusher([]string{good.URL, other.URL}, "24h")
-			p.retryDelay = time.Millisecond
-			before := testutil.ToFloat64(pushes.WithLabelValues(tt.result))
-			push(p, view{})
-			if d := testutil.ToFloat64(pushes.WithLabelValues(tt.result)) - before; d != 1 {
-				t.Errorf("%s = %v, want 1", tt.result, d)
-			}
-			if other.requests != tt.requests || good.last() == nil {
-				t.Errorf("%d requests, want %d; healthy Prometheus got %v", other.requests, tt.requests, good.last())
-			}
-		})
-	}
-}
-
-func TestPushFailsOrHasNoEndpoint(t *testing.T) {
-	down := newFakePrometheus(t, ok)
+	good, failing, down := newFakePrometheus(t, 200), newFakePrometheus(t, 500), newFakePrometheus(t, 200)
 	down.Close()
-	for result, urls := range map[string][]string{"push_failed": {down.URL}, "no_endpoints": nil} {
-		p := newPusher(urls, "24h")
-		p.retryDelay = time.Millisecond
-		before := testutil.ToFloat64(pushes.WithLabelValues(result))
-		push(p, view{})
-		if d := testutil.ToFloat64(pushes.WithLabelValues(result)) - before; d != 1 {
-			t.Errorf("%s = %v, want 1", result, d)
+	for _, tt := range []struct {
+		result string
+		urls   []string
+	}{
+		{"pushed", []string{good.URL, good.URL}},
+		{"partially_pushed", []string{failing.URL, good.URL}},
+		{"partially_pushed", []string{good.URL, down.URL}},
+		{"push_failed", []string{failing.URL, down.URL}},
+		{"no_endpoints", nil},
+	} {
+		good.forget()
+		before := testutil.ToFloat64(pushes.WithLabelValues(tt.result))
+		push(newPusher(tt.urls, "24h"), view{})
+		if d := testutil.ToFloat64(pushes.WithLabelValues(tt.result)) - before; d != 1 {
+			t.Errorf("%s = %v, want 1", tt.result, d)
+		}
+		if slices.Contains(tt.urls, good.URL) && good.last() == nil {
+			t.Errorf("%s: the healthy Prometheus got nothing", tt.result)
 		}
 	}
 }

@@ -33,7 +33,8 @@ k8s-monitoring-helm deploys it (`ip_agg_streams`) and turns on the collector's c
 - **Kafka lost its data:** the app exits, starts again, recreates the topics and counts from zero. The list needs 24 hours
   to be complete again.
 - **Many IPs:** up to 1,000,000 distinct IPs are kept. Past that, those with the fewest requests are dropped, so "unique
-  IPs" and "requests" are then too low.
+  IPs" and "requests" are then too low. After a flood of many millions of made-up IPs, a restart can also forget older
+  counts of real ones, because `top-ips-state` has a size limit.
 
 Visitors can fake their address, and a request that passes through several apps counts more than once.
 
@@ -74,12 +75,18 @@ Scraped from `:8080/metrics`:
 docker compose up --build -d                        # Kafka, Prometheus and the app
 docker compose run --rm loadgen                     # sends test traffic and prints the top 10 to expect
 docker compose logs -f app                          # one line per push
-docker compose run --rm test                        # all tests
 docker compose down -v
 ```
 
 The result is in Prometheus at http://localhost:9090 (query `ip_agg_top_ip_requests`) within a minute.
-`loadgen -requests 600000 -rate 10000 -ips 400000` sends more.
+`docker compose run --rm loadgen -requests 600000 -rate 10000 -ips 400000` sends more.
+
+The tests use the same Kafka and delete its topics, so stop the app first:
+
+```sh
+docker compose stop app
+docker compose run --rm test
+```
 
 ## When something is wrong
 
@@ -89,6 +96,6 @@ The result is in Prometheus at http://localhost:9090 (query `ip_agg_top_ip_reque
 | `push_failed` | no Prometheus can be reached, or its remote write receiver is off. The reason is in the log |
 | Only `skipped_no_ip` grows | the spans carry none of the client IP attributes |
 | No spans at all | the collector's copy is off (`collector.ipAggKafka` in otel-resources-helm) |
-| `creating topic ...` at start | Kafka cannot be reached |
+| `waiting for Kafka` | Kafka cannot be reached. The app keeps trying |
 | `lost the input partitions` | a second copy of the app runs on the same Kafka |
 | Counts dropped to zero | Kafka lost its data |

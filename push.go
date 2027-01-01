@@ -16,46 +16,39 @@ import (
 	"google.golang.org/protobuf/encoding/protowire"
 )
 
-const (
-	// instance is fixed rather than the pod name: a new pod continues the series of the old one.
-	instance     = "ip-agg-streams"
-	pushAttempts = 3
-	// pushTimeout ends a push before the next one starts, so an older one can never arrive after it.
-	pushTimeout = 45 * time.Second
-)
+// instance is fixed rather than the pod name: a new pod continues the series of the old one.
+const instance = "ip-agg-streams"
 
 // staleNaN is Prometheus' staleness marker: the series ends now instead of after 5 minutes.
 var staleNaN = math.Float64frombits(0x7ff0000000000002)
 
 // pusher sends the top list to every Prometheus replica with remote write.
 type pusher struct {
-	urls       []string
-	window     string
-	client     http.Client
-	retryDelay time.Duration
+	urls   []string
+	window string
+	client http.Client
 	// previous top IPs, to end the series of those that dropped out
 	previous map[ipKey]bool
 	running  sync.WaitGroup
 }
 
 func newPusher(urls []string, window string) *pusher {
-	return &pusher{urls: urls, window: window, client: http.Client{Timeout: 10 * time.Second}, retryDelay: time.Second}
+	return &pusher{urls: urls, window: window, client: http.Client{Timeout: 10 * time.Second}}
 }
 
 func (p *pusher) wait() { p.running.Wait() }
 
-// push sends v in the background, so that a slow Prometheus does not hold up counting.
+// push sends v in the background, so that a slow Prometheus does not hold up counting. It does not retry: the next push
+// sends the full list again, and Prometheus shows the last one for 5 minutes.
 func (p *pusher) push(ctx context.Context, v view, at time.Time) {
 	p.running.Wait()
 	body := snappy.Encode(nil, p.encode(v, at))
 	p.running.Go(func() {
-		ctx, cancel := context.WithTimeout(ctx, pushTimeout)
-		defer cancel()
 		var accepted atomic.Int32
 		var sends sync.WaitGroup
 		for _, url := range p.urls {
 			sends.Go(func() {
-				if err := p.send(ctx, url, body); err != nil {
+				if err := p.post(ctx, url, body); err != nil {
 					slog.Warn("remote write failed", "url", url, "err", err)
 					return
 				}
@@ -78,28 +71,10 @@ func (p *pusher) push(ctx context.Context, v view, at time.Time) {
 	})
 }
 
-func (p *pusher) send(ctx context.Context, url string, body []byte) error {
-	var err error
-	for attempt := range pushAttempts {
-		if attempt > 0 {
-			select {
-			case <-time.After(p.retryDelay << (attempt - 1)):
-			case <-ctx.Done():
-				return err
-			}
-		}
-		var retry bool
-		if retry, err = p.post(ctx, url, body); err == nil || !retry {
-			return err
-		}
-	}
-	return err
-}
-
-func (p *pusher) post(ctx context.Context, url string, body []byte) (retry bool, err error) {
+func (p *pusher) post(ctx context.Context, url string, body []byte) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
-		return false, err
+		return err
 	}
 	req.Header.Set("Content-Type", "application/x-protobuf")
 	req.Header.Set("Content-Encoding", "snappy")
@@ -107,16 +82,14 @@ func (p *pusher) post(ctx context.Context, url string, body []byte) (retry bool,
 	req.Header.Set("X-Prometheus-Remote-Write-Version", "0.1.0")
 	res, err := p.client.Do(req)
 	if err != nil {
-		return true, err
+		return err
 	}
 	defer res.Body.Close()
 	if res.StatusCode/100 == 2 {
-		return false, nil
+		return nil
 	}
 	text, _ := io.ReadAll(io.LimitReader(res.Body, 300))
-	// Prometheus refuses the same data again on a 4xx, except 429 (too many requests)
-	retry = res.StatusCode/100 == 5 || res.StatusCode == http.StatusTooManyRequests
-	return retry, fmt.Errorf("HTTP %d: %s", res.StatusCode, bytes.TrimSpace(text))
+	return fmt.Errorf("HTTP %d: %s", res.StatusCode, bytes.TrimSpace(text))
 }
 
 // encode returns the remote write 1.0 WriteRequest of v.

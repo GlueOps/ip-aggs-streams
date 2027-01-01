@@ -49,6 +49,9 @@ func (a *app) run(ctx context.Context) error {
 		return err
 	}
 	defer admin.Close()
+	if err := a.waitForKafka(ctx, admin); err != nil {
+		return err
+	}
 	adm := kadm.NewClient(admin)
 	// -1: as many partitions as the broker's default, like a topic the collector creates first
 	if err := ensureTopic(ctx, adm, inputTopic, -1, inputConfig); err != nil {
@@ -63,6 +66,25 @@ func (a *app) run(ctx context.Context) error {
 	}
 	slog.Info("restored", "unique_ips", len(counts.ips))
 	return a.consume(ctx, counts)
+}
+
+// waitForKafka does not give up: restarting over and over would not help, and would raise an alert about the pod.
+func (a *app) waitForKafka(ctx context.Context, cl *kgo.Client) error {
+	for {
+		pingCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		err := cl.Ping(pingCtx)
+		cancel()
+		if err == nil {
+			return nil
+		}
+		slog.Warn("waiting for Kafka", "err", err)
+		a.alive()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(5 * time.Second):
+		}
+	}
 }
 
 func ensureTopic(ctx context.Context, adm *kadm.Client, topic string, partitions int32, config map[string]string) error {

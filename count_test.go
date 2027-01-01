@@ -89,11 +89,13 @@ func TestPruneKeepsTheBusiest(t *testing.T) {
 }
 
 func TestPruneLimitsTheHours(t *testing.T) {
+	busy := key(t, "192.0.2.1")
 	c := newCounter(100)
 	for h := range uint32(windowHours) {
 		for i := range 90 {
 			c.add(key(t, fmt.Sprintf("10.0.0.%d", i)), now+h, now+h, uint32(i+1))
 		}
+		c.add(busy, now+h, now+h, 1000)
 	}
 	sum := 0
 	for _, hours := range c.ips {
@@ -102,7 +104,7 @@ func TestPruneLimitsTheHours(t *testing.T) {
 	if c.hours != sum || sum > 100*hoursPerIP {
 		t.Errorf("%d hours in memory, counted %d", sum, c.hours)
 	}
-	if got := c.view(now + windowHours - 1).top[0]; got != (ipTotal{key(t, "10.0.0.89"), 90 * windowHours}) {
+	if got := c.view(now + windowHours - 1).top[0]; got != (ipTotal{busy, 1000 * windowHours}) {
 		t.Errorf("lost the busiest IP: %v", got)
 	}
 }

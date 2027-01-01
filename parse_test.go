@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"maps"
 	"testing"
 
@@ -97,20 +98,38 @@ func TestParse(t *testing.T) {
 	if !maps.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
-	for i, n := range []float64{3, 1, 3, 2} {
+	for i, n := range []float64{3, 1, 4, 1} {
 		if d := testutil.ToFloat64(spans.WithLabelValues(results[i])) - before[results[i]]; d != n {
 			t.Errorf("%s = %v, want %v", results[i], d, n)
 		}
 	}
 }
 
-func TestParseBadMessage(t *testing.T) {
-	before := testutil.ToFloat64(badMessages)
-	if got := parse([]byte("not protobuf")); len(got) != 0 {
+// A visitor controls the text of the address: a broken one must not cost the other requests of the message.
+func TestParseInvalidUTF8(t *testing.T) {
+	msg := message(t,
+		server(text("client.address", "192.0.2.1")),
+		server(text("client.address", "\x01\x02")),
+		server(text("client.address", "192.0.2.1")))
+	msg = bytes.Replace(msg, []byte("\x01\x02"), []byte("\xff\xfe"), 1)
+	if proto.Unmarshal(msg, &tracev1.TracesData{}) == nil {
+		t.Fatal("the message has no invalid text")
+	}
+	if got := parse(msg); !maps.Equal(got, map[ipKey]uint32{key(t, "192.0.2.1"): 2}) {
 		t.Errorf("got %v", got)
 	}
+}
+
+func TestParseBadMessage(t *testing.T) {
+	before := testutil.ToFloat64(badMessages)
+	good := message(t, server(text("client.address", "192.0.2.1")))
+	for _, msg := range [][]byte{[]byte("not protobuf"), good[:len(good)-1]} {
+		if got := parse(msg); len(got) != 0 {
+			t.Errorf("got %v", got)
+		}
+	}
 	parse(nil)
-	if d := testutil.ToFloat64(badMessages) - before; d != 1 {
-		t.Errorf("failed messages = %v, want 1", d)
+	if d := testutil.ToFloat64(badMessages) - before; d != 2 {
+		t.Errorf("failed messages = %v, want 2", d)
 	}
 }
