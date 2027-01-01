@@ -31,6 +31,7 @@ docker compose down            # afterwards; add -v to drop the Go cache
   k8s-monitoring-helm's `values.yaml` (`tempo.kafka`).
 - Releases: [Conventional Commits](https://www.conventionalcommits.org/) on `main` update the release-please PR; merging
   it tags `vX.Y.Z`, which publishes the image. Every branch push publishes a test image, deleted after a few days.
+  Releases are immutable: fix a bad one with a new release.
 
 ## Decisions
 
